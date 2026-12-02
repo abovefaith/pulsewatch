@@ -3,12 +3,14 @@ import type { Logger } from 'pino';
 import { NonRetryableError, retry } from '../lib/retry.ts';
 import type { AppMetrics } from '../metrics.ts';
 import type { EventBus, IncidentEvent } from './events.ts';
+import { BlockedTargetError, type TargetGuard } from './target-guard.ts';
 
 export const SIGNATURE_HEADER = 'x-pulsewatch-signature';
 
 export interface NotifierDeps {
   log: Logger;
   metrics: AppMetrics;
+  guard: TargetGuard;
   secret?: string | undefined;
   fetch?: typeof fetch;
   retries?: number;
@@ -38,7 +40,8 @@ export class WebhookNotifier {
 
   async deliver({ type, monitor, incident }: IncidentEvent): Promise<void> {
     if (!monitor.webhookUrl) return;
-    const { log, metrics, secret, fetch: fetchImpl = fetch, retries = 4, baseDelayMs } = this.#deps;
+    const { log, metrics, guard, secret, fetch: fetchImpl = fetch } = this.#deps;
+    const { retries = 4, baseDelayMs } = this.#deps;
     const url = monitor.webhookUrl;
 
     const body = JSON.stringify({
@@ -59,10 +62,18 @@ export class WebhookNotifier {
     try {
       await retry(
         async () => {
+          // Re-checked on every attempt: DNS may have changed since the monitor was saved.
+          await guard.assertAllowed(new URL(url).hostname).catch((error: unknown) => {
+            throw error instanceof BlockedTargetError
+              ? new NonRetryableError(error.message)
+              : error;
+          });
           const response = await fetchImpl(url, {
             method: 'POST',
             headers,
             body,
+            // Following a redirect would skip the SSRF check above.
+            redirect: 'error',
             signal: AbortSignal.timeout(10_000),
           });
           await response.body?.cancel();

@@ -1,4 +1,14 @@
+import { Resolver } from 'node:dns/promises';
 import { z } from 'zod';
+
+const isValidDnsServerList = (servers: string[]) => {
+  try {
+    new Resolver().setServers(servers);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -10,6 +20,21 @@ const configSchema = z.object({
   CHECK_CONCURRENCY: z.coerce.number().int().positive().default(10),
   RETENTION_DAYS: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  // Off by default: monitors and webhooks may not target private or internal addresses (SSRF).
+  ALLOW_PRIVATE_TARGETS: z.stringbool().default(false),
+  // DNS checks query these servers directly (e.g. "1.1.1.1,8.8.8.8"); empty uses the system's.
+  DNS_SERVERS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .refine(isValidDnsServerList, 'must be a comma-separated list of IP addresses'),
+  // Adds the demo monitors (src/demo.ts) on startup; meant for public demo deployments.
+  SEED_DEMO_MONITORS: z.stringbool().default(false),
   WEBHOOK_SECRET: z
     .string()
     .optional()

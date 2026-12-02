@@ -45,4 +45,10 @@ export const migrations: readonly string[] = [
   CREATE UNIQUE INDEX idx_incidents_one_open ON incidents (monitor_id) WHERE resolved_at IS NULL;
   CREATE INDEX idx_incidents_monitor ON incidents (monitor_id, started_at DESC);
   `,
+
+  // v2: TCP, TLS and DNS monitors. Their type comes from the URL scheme, so only
+  // the TLS expiry threshold needs a column.
+  /* sql */ `
+  ALTER TABLE monitors ADD COLUMN tls_min_days INTEGER NOT NULL DEFAULT 14 CHECK (tls_min_days > 0);
+  `,
 ];

@@ -1,6 +1,6 @@
 # Pulsewatch
 
-Self-hosted uptime monitor: scheduled HTTP checks → incident detection → signed webhooks, a live SSE status page and Prometheus metrics. It is a **portfolio project** for showing employers modern Node.js skills, so code quality, readable design and a strong README matter as much as features. Repo: https://github.com/abovefaith/pulsewatch (CI green on Linux and Windows with Node 24 and 25, plus a Docker smoke test).
+Self-hosted uptime monitor: scheduled HTTP, TCP, TLS and DNS checks → incident detection → signed webhooks, a live SSE status page and Prometheus metrics. It is a **portfolio project** for showing employers modern Node.js skills, so code quality, readable design and a strong README matter as much as features. Repo: https://github.com/abovefaith/pulsewatch (CI green on Linux and Windows with Node 24 and 25, plus a Docker smoke test).
 
 The owner is learning Node.js. Explain the reasoning behind changes so they can talk about them in interviews.
 
@@ -8,7 +8,7 @@ The owner is learning Node.js. Explain the reasoning behind changes so they can 
 
 ```bash
 npm run dev            # node --watch, reads .env (local dev uses PORT=3917)
-npm test               # node:test, about 1s, 38 tests
+npm test               # node:test, a few seconds, 72 tests
 npm run test:coverage  # built-in coverage (about 97% lines)
 npm run typecheck      # tsc (TypeScript 7), type checking only, no emit
 npm run lint           # Biome; `npm run format` auto-fixes
@@ -35,11 +35,15 @@ npm run seed           # adds demo monitors, including one that always fails
 - `src/db/`: `node:sqlite` in WAL mode. `migrations.ts` is an **append-only array** whose versions are tracked through `PRAGMA user_version`. Never edit a shipped migration; add a new one.
 - `src/repositories/`: prepared statements that map snake_case rows to camelCase domain types (`src/types.ts`). Timestamps are stored as epoch milliseconds and serialized to ISO strings in `src/http/serializers.ts`.
 - `src/services/`:
-  - `checker.ts`: one probe; never throws
+  - `checker.ts`: runs one check (picks the probe by URL scheme, enforces the timeout); never throws
+  - `probes/`: `http.ts` (manual redirects), `socket.ts` (TCP and TLS), `dns.ts`
+  - `target-guard.ts`: SSRF guard; resolves hosts and rejects private IPs unless `ALLOW_PRIVATE_TARGETS`
   - `check-runner.ts`: probe → transaction (insert check + incident state machine) → bus events
   - `scheduler.ts`: 1-second tick loop with a concurrency limiter and retention pruning
   - `notifier.ts`: webhooks with retries and HMAC signing
   - `events.ts`: typed EventEmitter
+- Monitor type is derived from the URL scheme (`https`, `tcp`, `tls`, `dns`), never stored separately. Cross-field rules live in `crossFieldRules` in `src/schemas.ts`.
+- `src/http/openapi.ts`: OpenAPI 3.1 built from the Zod request schemas plus strict response schemas. A new route or response field must be added there, or `test/openapi.test.ts` fails.
 - `src/http/`: API-key auth (hashed values compared with `timingSafeEqual`), the error envelope `{ error: { code, message, details? } }`, the SSE hub and serializers.
 - `src/routes/monitors.ts`: authenticated `/api/monitors` (auth hook scoped to this plugin). `src/routes/public.ts`: the dashboard, `/api/status`, `/api/events`, health probes and `/metrics`. Public endpoints must **never expose target URLs or webhook URLs**.
 - `src/lib/`: dependency-free building blocks (concurrency limiter, retry, token bucket, Prometheus registry). Each has unit tests.
@@ -48,10 +52,11 @@ npm run seed           # adds demo monitors, including one that always fails
 ## Testing conventions
 
 - Use `test/helpers.ts`: `createTestApp(env?, overrides?)` (in-memory DB, silent logger), `startServer(handler)` / `startSwitchableServer(status)` for real local targets and webhook receivers, and the `auth` headers.
+- `test/helpers.ts` also has `startDnsServer(records)`; TLS tests use the CA in `test/fixtures/tls` (valid until 2126). `testConfig` sets `ALLOW_PRIVATE_TARGETS=true` because targets are on 127.0.0.1; SSRF tests turn it off.
 - Clean up with `await using` (explicit resource management). Don't mock `fetch`; point checks at a real local server.
 - Wait for scheduler work with `ctx.scheduler.idle()` rather than event timing (a race was fixed this way), and for webhooks with `ctx.notifier.flush()`.
 - New behaviour needs a test. Keep the suite fast (about 1s total).
 
 ## Documentation
 
-`README.md` is written for recruiters and employers. When you add a feature, update the feature list, the API table and, if relevant, the "Design decisions" or "Limits and next steps" sections. Candidate next features: TCP, DNS and TLS-expiry checks; Slack and email channels; an OpenAPI spec; private-IP (SSRF) blocking; a dashboard screenshot in the README.
+`README.md` is written for recruiters and employers. When you add a feature, update the feature list, the API table and, if relevant, the "Design decisions" or "Limits and next steps" sections. Candidate next features: Slack and email channels; more DNS record types; keyword checks on HTTP bodies; IP pinning for HTTP checks (closes the DNS-rebinding gap noted in the README); multi-region checks. Screenshots live in `docs/` (captured with headless Edge using a separate `--user-data-dir`).

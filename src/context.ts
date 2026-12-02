@@ -10,6 +10,7 @@ import { CheckRunner } from './services/check-runner.ts';
 import { createEventBus, type EventBus } from './services/events.ts';
 import { WebhookNotifier } from './services/notifier.ts';
 import { Scheduler } from './services/scheduler.ts';
+import { TargetGuard } from './services/target-guard.ts';
 
 export interface AppContext {
   config: Config;
@@ -23,6 +24,7 @@ export interface AppContext {
   runner: CheckRunner;
   scheduler: Scheduler;
   notifier: WebhookNotifier;
+  guard: TargetGuard;
   /** Aborted on shutdown so in-flight outbound requests stop promptly. */
   shutdown: AbortController;
 }
@@ -52,6 +54,7 @@ export function createContext(config: Config, overrides: ContextOverrides = {}):
   const incidents = new IncidentRepository(db);
   const metrics = createMetrics({ monitors, incidents });
   const shutdown = new AbortController();
+  const guard = new TargetGuard({ allowPrivate: config.ALLOW_PRIVATE_TARGETS });
 
   const bus = createEventBus();
   bus.on('error', (error) => log.error({ err: error }, 'Event listener failed'));
@@ -69,6 +72,8 @@ export function createContext(config: Config, overrides: ContextOverrides = {}):
     incidents,
     bus,
     metrics,
+    guard,
+    dnsServers: config.DNS_SERVERS,
     signal: shutdown.signal,
     ...(overrides.fetch && { fetch: overrides.fetch }),
   });
@@ -85,6 +90,7 @@ export function createContext(config: Config, overrides: ContextOverrides = {}):
   const notifier = new WebhookNotifier({
     log: log.child({ component: 'webhooks' }),
     metrics,
+    guard,
     secret: config.WEBHOOK_SECRET,
     ...(overrides.fetch && { fetch: overrides.fetch }),
     ...(overrides.webhookBaseDelayMs !== undefined && {
@@ -105,6 +111,7 @@ export function createContext(config: Config, overrides: ContextOverrides = {}):
     runner,
     scheduler,
     notifier,
+    guard,
     shutdown,
   };
 }

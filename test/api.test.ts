@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { demoMonitors, seedDemoMonitors } from '../src/demo.ts';
+import { monitorCreateSchema } from '../src/schemas.ts';
 import { API_KEY, auth, createTestApp, startServer } from './helpers.ts';
 
 const validMonitor = { name: 'Example', url: 'https://example.com' };
@@ -184,6 +186,7 @@ describe('public endpoints', () => {
     const body = response.json();
     assert.equal(body.monitors[0].name, 'Secret API');
     assert.equal(body.monitors[0].state, 'pending');
+    assert.equal(body.monitors[0].type, 'http');
     assert.equal(body.overall, 'operational');
     assert.ok(!response.body.includes('secret-path'));
   });
@@ -234,5 +237,16 @@ describe('public endpoints', () => {
     const limited = await t.app.inject('/api/status');
     assert.equal(limited.json().error.code, 'rate_limited');
     assert.ok(Number(limited.headers['retry-after']) > 0);
+  });
+});
+
+describe('demo monitors', () => {
+  it('are valid and seeded only once', async () => {
+    await using t = await createTestApp();
+    for (const input of demoMonitors) monitorCreateSchema.parse(input);
+
+    assert.equal(seedDemoMonitors(t.ctx.monitors), demoMonitors.length);
+    assert.equal(seedDemoMonitors(t.ctx.monitors), 0, 'a restart must not add duplicates');
+    assert.equal(t.ctx.monitors.list().length, demoMonitors.length);
   });
 });

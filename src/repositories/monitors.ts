@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { MonitorCreateInput, MonitorUpdateInput } from '../schemas.ts';
+import { monitorTypeOf } from '../schemas.ts';
 import type { HttpMethod, Monitor } from '../types.ts';
 
 type MonitorRow = {
@@ -12,6 +13,7 @@ type MonitorRow = {
   timeout_ms: number;
   expected_status: number | null;
   failure_threshold: number;
+  tls_min_days: number;
   webhook_url: string | null;
   paused: number;
   created_at: number;
@@ -20,6 +22,7 @@ type MonitorRow = {
 
 const toMonitor = (row: MonitorRow): Monitor => ({
   id: row.id,
+  type: monitorTypeOf(row.url),
   name: row.name,
   url: row.url,
   method: row.method as HttpMethod,
@@ -27,13 +30,14 @@ const toMonitor = (row: MonitorRow): Monitor => ({
   timeoutMs: row.timeout_ms,
   expectedStatus: row.expected_status,
   failureThreshold: row.failure_threshold,
+  tlsMinDays: row.tls_min_days,
   webhookUrl: row.webhook_url,
   paused: row.paused === 1,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
 
-const toParams = (monitor: Omit<Monitor, 'createdAt'>) => ({
+const toParams = (monitor: Omit<Monitor, 'type' | 'createdAt'>) => ({
   id: monitor.id,
   name: monitor.name,
   url: monitor.url,
@@ -42,6 +46,7 @@ const toParams = (monitor: Omit<Monitor, 'createdAt'>) => ({
   timeout_ms: monitor.timeoutMs,
   expected_status: monitor.expectedStatus,
   failure_threshold: monitor.failureThreshold,
+  tls_min_days: monitor.tlsMinDays,
   webhook_url: monitor.webhookUrl,
   paused: monitor.paused ? 1 : 0,
   updated_at: monitor.updatedAt,
@@ -60,15 +65,15 @@ export class MonitorRepository {
       findById: db.prepare('SELECT * FROM monitors WHERE id = $id'),
       insert: db.prepare(`
         INSERT INTO monitors (id, name, url, method, interval_seconds, timeout_ms, expected_status,
-                              failure_threshold, webhook_url, paused, created_at, updated_at)
+                              failure_threshold, tls_min_days, webhook_url, paused, created_at, updated_at)
         VALUES ($id, $name, $url, $method, $interval_seconds, $timeout_ms, $expected_status,
-                $failure_threshold, $webhook_url, $paused, $created_at, $updated_at)
+                $failure_threshold, $tls_min_days, $webhook_url, $paused, $created_at, $updated_at)
         RETURNING *`),
       update: db.prepare(`
         UPDATE monitors SET name = $name, url = $url, method = $method,
           interval_seconds = $interval_seconds, timeout_ms = $timeout_ms,
           expected_status = $expected_status, failure_threshold = $failure_threshold,
-          webhook_url = $webhook_url, paused = $paused, updated_at = $updated_at
+          tls_min_days = $tls_min_days, webhook_url = $webhook_url, paused = $paused, updated_at = $updated_at
         WHERE id = $id
         RETURNING *`),
       delete: db.prepare('DELETE FROM monitors WHERE id = $id'),
