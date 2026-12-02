@@ -6,6 +6,7 @@ import type { IncidentRepository } from '../repositories/incidents.ts';
 import type { Check, Monitor } from '../types.ts';
 import { runCheck } from './checker.ts';
 import type { EventBus, IncidentEvent } from './events.ts';
+import type { TargetGuard } from './target-guard.ts';
 
 export interface CheckRunnerDeps {
   db: DatabaseSync;
@@ -13,6 +14,7 @@ export interface CheckRunnerDeps {
   incidents: IncidentRepository;
   bus: EventBus;
   metrics: AppMetrics;
+  guard: TargetGuard;
   fetch?: typeof fetch;
   signal?: AbortSignal;
   now?: () => number;
@@ -35,9 +37,13 @@ export class CheckRunner {
   }
 
   async run(monitor: Monitor): Promise<CheckRunResult> {
-    const { db, checks, bus, metrics, fetch, signal, now = Date.now } = this.#deps;
+    const { db, checks, bus, metrics, guard, fetch, signal, now = Date.now } = this.#deps;
 
-    const outcome = await runCheck(monitor, { fetch, signal });
+    const outcome = await runCheck(monitor, {
+      guard,
+      ...(fetch && { fetch }),
+      ...(signal && { signal }),
+    });
 
     // Persisting the check and the incident transition atomically keeps them consistent.
     const { check, incident } = transaction(db, () => {

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { AppContext } from '../context.ts';
 import { requireApiKey } from '../http/auth.ts';
-import { notFound } from '../http/errors.ts';
+import { type ErrorDetail, notFound, validationFailed } from '../http/errors.ts';
 import {
   serializeCheck,
   serializeIncident,
@@ -16,6 +16,7 @@ import {
   statsQuerySchema,
   statsWindows,
 } from '../schemas.ts';
+import type { Monitor } from '../types.ts';
 
 /** Authenticated management API. The auth hook is scoped to this plugin only. */
 export function monitorRoutes(ctx: AppContext): FastifyPluginAsync {
@@ -29,10 +30,23 @@ export function monitorRoutes(ctx: AppContext): FastifyPluginAsync {
       return monitor;
     };
 
+    /** SSRF check on everything the server will connect to. Needs DNS, so it runs after Zod. */
+    const assertTargetsAllowed = async (monitor: Pick<Monitor, 'url' | 'webhookUrl'>) => {
+      const details: ErrorDetail[] = [];
+      for (const path of ['url', 'webhookUrl'] as const) {
+        const value = monitor[path];
+        const reason = value && (await ctx.guard.reasonBlocked(value));
+        if (reason) details.push({ path, message: reason });
+      }
+      if (details.length > 0) throw validationFailed(details);
+    };
+
     app.get('/', async () => ({ data: ctx.monitors.list().map(serializeMonitor) }));
 
     app.post('/', async (request, reply) => {
-      const monitor = ctx.monitors.create(monitorCreateSchema.parse(request.body));
+      const input = monitorCreateSchema.parse(request.body);
+      await assertTargetsAllowed(input);
+      const monitor = ctx.monitors.create(input);
       request.log.info({ monitorId: monitor.id, name: monitor.name }, 'Monitor created');
       return reply
         .status(201)
@@ -43,8 +57,11 @@ export function monitorRoutes(ctx: AppContext): FastifyPluginAsync {
     app.get('/:id', async (request) => ({ data: serializeMonitor(loadMonitor(request.params)) }));
 
     app.patch('/:id', async (request) => {
-      const { id } = loadMonitor(request.params);
-      const updated = ctx.monitors.update(id, monitorUpdateSchema.parse(request.body));
+      const existing = loadMonitor(request.params);
+      const patch = monitorUpdateSchema.parse(request.body);
+      await assertTargetsAllowed({ ...existing, ...patch });
+      const { id } = existing;
+      const updated = ctx.monitors.update(id, patch);
       if (!updated) throw notFound('Monitor');
       ctx.scheduler.reschedule(id);
       return { data: serializeMonitor(updated) };

@@ -10,6 +10,8 @@ const configSchema = z.object({
   CHECK_CONCURRENCY: z.coerce.number().int().positive().default(10),
   RETENTION_DAYS: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  // Off by default: monitors and webhooks may not target private or internal addresses (SSRF).
+  ALLOW_PRIVATE_TARGETS: z.stringbool().default(false),
   WEBHOOK_SECRET: z
     .string()
     .optional()

@@ -17,6 +17,7 @@ It runs on **Node.js 24** with **native TypeScript** (no build step), the **buil
 - **Incident detection**: an incident opens after *N* consecutive failures, so a single blip doesn't alert. It resolves automatically on recovery. A partial unique index in the database ensures each monitor has at most one open incident.
 - **Webhook alerts**: retries with exponential backoff and jitter. Permanent 4xx errors are not retried. Payloads carry a Stripe-style **HMAC-SHA256 signature** with replay protection.
 - **Live status page**: a public dashboard that updates in real time over **Server-Sent Events**. Target URLs stay private.
+- **SSRF protection**: monitors and webhooks can't reach loopback, private, link-local or cloud-metadata addresses. Every *resolved* IP is checked when a monitor is saved and again on every check, every redirect hop is checked, and webhooks never follow redirects.
 - **REST API**: API-key auth with constant-time comparison, Zod validation with field-level errors, cursor pagination, and uptime / average / p95 latency stats.
 - **Production concerns**:
   - Prometheus `/metrics`, including event-loop delay
@@ -162,6 +163,7 @@ All configuration comes from environment variables, validated at startup. See [`
 | `CHECK_CONCURRENCY`     | `10`                   | Maximum checks running at the same time     |
 | `RETENTION_DAYS`        | `30`                   | Check results older than this are pruned    |
 | `RATE_LIMIT_PER_MINUTE` | `120`                  | Per-IP limit on `/api/*`                    |
+| `ALLOW_PRIVATE_TARGETS` | `false`                | Allow private/internal targets (disables SSRF protection) |
 | `WEBHOOK_SECRET`        | unset                  | Enables webhook signatures                  |
 | `LOG_LEVEL`             | `info`                 | pino log level                              |
 
@@ -182,6 +184,7 @@ The tests start **real local HTTP servers** for targets and webhook receivers in
 
 - **Native TypeScript, no build step.** Node 24 strips types at runtime. The `erasableSyntaxOnly` option keeps the code compatible (no enums or namespaces). `tsc` is used only for type checking.
 - **`node:sqlite` instead of an ORM or an external database.** Uptime monitoring is write-heavy and append-only. Embedded SQLite in WAL mode handles this easily, with no extra moving parts. The SQL lives in repositories behind small interfaces, so moving to Postgres would affect only that layer.
+- **SSRF protection checks IPs, not hostnames.** A hostname can resolve to anything, so the guard resolves it and rejects the target if *any* record is private (an attacker who controls DNS could return one public and one private record). The ranges live in a `node:net` `BlockList`, which also catches IPv4-mapped IPv6 such as `::ffff:127.0.0.1`. Redirects are followed by hand so each hop is re-checked.
 - **One tick loop instead of one timer per monitor.** Every second the scheduler asks which monitors are due. Interval changes, pauses and deletes therefore take effect on the next tick with no timer bookkeeping. In-flight checks are never doubled up. A FIFO concurrency limiter, which hands slots directly to the next waiting task, bounds outbound load.
 - **The check and its incident transition are written in one transaction**, so history and incident state can't disagree.
 - **An event bus decouples producers from consumers.** The scheduler doesn't know webhooks or SSE exist. The SSE hub subscribes once, not once per client, and drops slow clients when their buffer passes 1 MB.
@@ -191,7 +194,7 @@ The tests start **real local HTTP servers** for targets and webhook receivers in
 ## Limits and next steps
 
 - **Single instance.** The rate limiter and scheduler state live in memory. Scaling out would mean storing that state in Redis and using leader election or a job queue.
-- **SSRF.** Monitors can target any URL, which is intended for a self-hosted, admin-only tool. A multi-tenant version would need to block private IP ranges.
+- **DNS rebinding on HTTP checks.** `fetch` resolves the hostname again after the guard does, so a DNS server with a very short TTL could swap the answer in between. Fully closing that gap would mean pinning the validated IP in a custom HTTP agent.
 - **Ideas:** TCP, DNS and TLS-expiry checks; checks from multiple regions; Slack and email channels; an OpenAPI spec.
 
 ## License

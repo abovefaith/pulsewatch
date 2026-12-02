@@ -19,6 +19,8 @@ export function testConfig(env: Record<string, string> = {}): Config {
     API_KEY,
     DATABASE_PATH: ':memory:',
     LOG_LEVEL: 'silent',
+    // Tests point monitors at real servers on 127.0.0.1; SSRF tests turn this back off.
+    ALLOW_PRIVATE_TARGETS: 'true',
     ...env,
   });
 }
