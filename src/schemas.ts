@@ -19,10 +19,20 @@ export function monitorTypeOf(url: string): MonitorType {
 }
 
 const httpUrl = z.url({ protocol: /^https?$/, error: 'must be a valid http(s) URL' });
-const targetUrl = z.url({
-  protocol: /^(https?|tcp|tls|dns)$/,
-  error: 'must be a URL with scheme http(s), tcp, tls or dns',
-});
+const targetUrl = z
+  .url({
+    protocol: /^(https?|tcp|tls|dns)$/,
+    error: 'must be a URL with scheme http(s), tcp, tls or dns',
+  })
+  .meta({
+    description: 'What to check. The scheme selects the type of check.',
+    examples: [
+      'https://api.example.com/health',
+      'tcp://db.example.com:5432',
+      'tls://example.com',
+      'dns://example.com',
+    ],
+  });
 
 // Field rules are shared; defaults only apply on create so PATCH stays a true partial update.
 const monitorFields = {

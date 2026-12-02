@@ -25,6 +25,7 @@ It runs on **Node.js 24** with **native TypeScript** (no build step), the **buil
 - **Webhook alerts**: retries with exponential backoff and jitter. Permanent 4xx errors are not retried. Payloads carry a Stripe-style **HMAC-SHA256 signature** with replay protection.
 - **Live status page**: a public dashboard that updates in real time over **Server-Sent Events**. Target URLs stay private.
 - **SSRF protection**: monitors and webhooks can't reach loopback, private, link-local or cloud-metadata addresses. Every *resolved* IP is checked when a monitor is saved and again on every check, every redirect hop is checked, and webhooks never follow redirects.
+- **OpenAPI 3.1 spec and interactive docs** at `/openapi.json` and `/docs`. Request schemas are generated from the same Zod schemas that validate requests, and a contract test checks real responses against the documented ones.
 - **REST API**: API-key auth with constant-time comparison, Zod validation with field-level errors, cursor pagination, and uptime / average / p95 latency stats.
 - **Production concerns**:
   - Prometheus `/metrics`, including event-loop delay
@@ -99,7 +100,7 @@ src/
 
 ## API
 
-Endpoints under `/api/monitors` require `Authorization: Bearer <API_KEY>` (or the `X-API-Key` header).
+The full reference is served by the app itself: **`/docs`** (Swagger UI) and **`/openapi.json`** (OpenAPI 3.1). Endpoints under `/api/monitors` require `Authorization: Bearer <API_KEY>` (or the `X-API-Key` header).
 
 | Method   | Path                                | Description                                    |
 | -------- | ----------------------------------- | ---------------------------------------------- |
@@ -116,6 +117,7 @@ Endpoints under `/api/monitors` require `Authorization: Bearer <API_KEY>` (or th
 | `GET`    | `/api/events`                       | **Public** live event stream (SSE)             |
 | `GET`    | `/health/live`, `/health/ready`     | Liveness and readiness probes                  |
 | `GET`    | `/metrics`                          | Prometheus metrics                             |
+| `GET`    | `/openapi.json`, `/docs`            | OpenAPI 3.1 document and interactive docs      |
 
 **Create a monitor:**
 
@@ -197,6 +199,7 @@ The tests start **real local HTTP servers** for targets and webhook receivers in
 - **SSRF protection checks IPs, not hostnames.** A hostname can resolve to anything, so the guard resolves it and rejects the target if *any* record is private (an attacker who controls DNS could return one public and one private record). The ranges live in a `node:net` `BlockList`, which also catches IPv4-mapped IPv6 such as `::ffff:127.0.0.1`. Redirects are followed by hand so each hop is re-checked.
 - **The URL scheme is the monitor type.** `tcp://db:5432` says everything a separate `type` field would, and a monitor can't end up with `type: "tcp"` and an `https://` URL. Rules that span fields (a TCP target needs a port; `expectedStatus` only applies to HTTP) live in one Zod `superRefine` that validates both creates and the merged result of a PATCH.
 - **TCP and TLS probes connect to the IP the SSRF guard approved**, and pass the hostname separately as TLS SNI, so certificate checks still use the name. No second DNS lookup means nothing to rebind. If a name has several addresses, each is tried in turn, so `localhost` → `[::1, 127.0.0.1]` works for services that listen only on IPv4.
+- **The API spec is generated, not hand-maintained.** Zod 4 emits JSON Schema 2020-12, which is what OpenAPI 3.1 uses, so request schemas go into the spec unchanged. Response schemas are strict Zod objects that a contract test applies to real responses, so an undocumented field fails CI. Swagger UI loads from a CDN at a pinned version with Subresource Integrity hashes, which keeps the "three runtime dependencies" rule.
 - **One tick loop instead of one timer per monitor.** Every second the scheduler asks which monitors are due. Interval changes, pauses and deletes therefore take effect on the next tick with no timer bookkeeping. In-flight checks are never doubled up. A FIFO concurrency limiter, which hands slots directly to the next waiting task, bounds outbound load.
 - **The check and its incident transition are written in one transaction**, so history and incident state can't disagree.
 - **An event bus decouples producers from consumers.** The scheduler doesn't know webhooks or SSE exist. The SSE hub subscribes once, not once per client, and drops slow clients when their buffer passes 1 MB.
