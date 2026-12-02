@@ -23,7 +23,7 @@ What to look at if you are reviewing this project:
 | **Network programming**: HTTP, TCP, TLS (certificate expiry, SNI) and DNS probes on Node built-ins, all with timeouts and cancellation through `AbortSignal` | [`probes/`](src/services/probes) |
 | **Data integrity**: each check and its incident transition are written in one transaction; a partial unique index allows only one open incident per monitor; append-only migrations | [`check-runner.ts`](src/services/check-runner.ts), [`migrations.ts`](src/db/migrations.ts) |
 | **API design**: OpenAPI 3.1 generated from the validation schemas, a single error envelope, cursor pagination, rate limiting | [`openapi.ts`](src/http/openapi.ts), [`/docs`](docs/api-docs.png) |
-| **Testing**: 72 tests in about 2 seconds against real local HTTP, TLS and DNS servers (no mocked `fetch`), plus a contract test of the API docs | [`test/`](test) |
+| **Testing**: 72 tests in a few seconds against real local HTTP, TLS and DNS servers (no mocked `fetch`), plus a contract test of the API docs | [`test/`](test) |
 | **Operations**: Prometheus metrics, health probes, graceful shutdown, Docker, CI on Linux and Windows | [`server.ts`](src/server.ts), [`ci.yml`](.github/workflows/ci.yml) |
 
 ---

@@ -8,7 +8,7 @@ The owner is learning Node.js. Explain the reasoning behind changes so they can 
 
 ```bash
 npm run dev            # node --watch, reads .env (local dev uses PORT=3917)
-npm test               # node:test, about 2s, 72 tests
+npm test               # node:test, a few seconds, 72 tests
 npm run test:coverage  # built-in coverage (about 97% lines)
 npm run typecheck      # tsc (TypeScript 7), type checking only, no emit
 npm run lint           # Biome; `npm run format` auto-fixes
