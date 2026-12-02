@@ -4,10 +4,27 @@
 
 It runs on **Node.js 24** with **native TypeScript** (no build step), the **built-in `node:sqlite`** database and the **built-in `node:test`** runner. It has three runtime dependencies: `fastify`, `pino` and `zod`.
 
-![CI](https://github.com/<your-username>/pulsewatch/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/abovefaith/pulsewatch/actions/workflows/ci.yml/badge.svg)](https://github.com/abovefaith/pulsewatch/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-native%20type%20stripping-3178C6?logo=typescript&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
+
+![The Pulsewatch status page: eight monitors of all four types, one of them in an open incident](docs/dashboard.png)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/abovefaith/pulsewatch)
+
+## Highlights
+
+What to look at if you are reviewing this project:
+
+| Area | Where |
+| --- | --- |
+| **Security**: SSRF protection on resolved IPs, every redirect hop and every webhook; hashed API keys compared in constant time; HMAC-signed webhooks with replay protection | [`target-guard.ts`](src/services/target-guard.ts), [`ip-policy.ts`](src/lib/ip-policy.ts), [`notifier.ts`](src/services/notifier.ts) |
+| **Network programming**: HTTP, TCP, TLS (certificate expiry, SNI) and DNS probes on Node built-ins, all with timeouts and cancellation through `AbortSignal` | [`probes/`](src/services/probes) |
+| **Data integrity**: each check and its incident transition are written in one transaction; a partial unique index allows only one open incident per monitor; append-only migrations | [`check-runner.ts`](src/services/check-runner.ts), [`migrations.ts`](src/db/migrations.ts) |
+| **API design**: OpenAPI 3.1 generated from the validation schemas, a single error envelope, cursor pagination, rate limiting | [`openapi.ts`](src/http/openapi.ts), [`/docs`](docs/api-docs.png) |
+| **Testing**: 72 tests in about 2 seconds against real local HTTP, TLS and DNS servers (no mocked `fetch`), plus a contract test of the API docs | [`test/`](test) |
+| **Operations**: Prometheus metrics, health probes, graceful shutdown, Docker, CI on Linux and Windows | [`server.ts`](src/server.ts), [`ci.yml`](.github/workflows/ci.yml) |
 
 ---
 
@@ -40,7 +57,7 @@ It runs on **Node.js 24** with **native TypeScript** (no build step), the **buil
 ## Quick start
 
 ```bash
-git clone https://github.com/<your-username>/pulsewatch.git
+git clone https://github.com/abovefaith/pulsewatch.git
 cd pulsewatch
 npm install
 cp .env.example .env          # then set API_KEY to a long random string
@@ -50,11 +67,17 @@ npm run dev                   # http://localhost:3000
 
 Open **http://localhost:3000** to see the live status page.
 
+Open **http://localhost:3000/docs** for the interactive API reference.
+
 **With Docker:**
 
 ```bash
 API_KEY=$(node -e "console.log(crypto.randomBytes(24).toString('base64url'))") docker compose up --build
 ```
+
+### Deploy a public demo
+
+The [Deploy to Render](https://render.com/deploy?repo=https://github.com/abovefaith/pulsewatch) button uses [`render.yaml`](render.yaml). It builds the Docker image on Render's free plan, generates `API_KEY` and `WEBHOOK_SECRET`, and sets `SEED_DEMO_MONITORS=true` so the status page has data straight away. Free instances have no persistent disk and sleep when idle, so history resets after a restart. That's fine for a demo; use a paid disk or a VPS with Docker Compose for real monitoring.
 
 ## Architecture
 
@@ -176,6 +199,7 @@ All configuration comes from environment variables, validated at startup. See [`
 | `RATE_LIMIT_PER_MINUTE` | `120`                  | Per-IP limit on `/api/*`                    |
 | `DNS_SERVERS`           | system resolvers       | Comma-separated resolvers for DNS checks, e.g. `1.1.1.1,8.8.8.8` |
 | `ALLOW_PRIVATE_TARGETS` | `false`                | Allow private/internal targets (disables SSRF protection) |
+| `SEED_DEMO_MONITORS`    | `false`                | Add the demo monitors on startup            |
 | `WEBHOOK_SECRET`        | unset                  | Enables webhook signatures                  |
 | `LOG_LEVEL`             | `info`                 | pino log level                              |
 
@@ -190,7 +214,7 @@ npm run lint           # Biome
 npm run check          # all of the above
 ```
 
-The tests start **real local HTTP servers** for targets and webhook receivers instead of mocking `fetch`. They use an in-memory database and Fastify's `inject()`, and clean up with `await using` (explicit resource management).
+The tests start **real local servers** instead of mocking: HTTP targets and webhook receivers, a TLS server using a test CA in [`test/fixtures/tls`](test/fixtures/tls) (its private key was deleted after signing), and a minimal UDP DNS server. They use an in-memory database and Fastify's `inject()`, and clean up with `await using` (explicit resource management).
 
 ## Design decisions
 

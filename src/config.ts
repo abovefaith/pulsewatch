@@ -33,6 +33,8 @@ const configSchema = z.object({
         .filter(Boolean),
     )
     .refine(isValidDnsServerList, 'must be a comma-separated list of IP addresses'),
+  // Adds the demo monitors (src/demo.ts) on startup; meant for public demo deployments.
+  SEED_DEMO_MONITORS: z.stringbool().default(false),
   WEBHOOK_SECRET: z
     .string()
     .optional()

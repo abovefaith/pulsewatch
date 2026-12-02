@@ -1,6 +1,7 @@
 import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { closeContext, createContext } from './context.ts';
+import { seedDemoMonitors } from './demo.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -13,6 +14,9 @@ try {
 }
 
 const ctx = createContext(config);
+if (config.SEED_DEMO_MONITORS) {
+  ctx.log.info({ added: seedDemoMonitors(ctx.monitors) }, 'Demo monitors seeded');
+}
 const app = await buildApp(ctx);
 
 await app.listen({ host: config.HOST, port: config.PORT });
