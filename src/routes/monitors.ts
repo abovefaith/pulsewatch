@@ -12,6 +12,8 @@ import {
   checksQuerySchema,
   idParamsSchema,
   monitorCreateSchema,
+  monitorSchema,
+  monitorTypeOf,
   monitorUpdateSchema,
   statsQuerySchema,
   statsWindows,
@@ -33,7 +35,9 @@ export function monitorRoutes(ctx: AppContext): FastifyPluginAsync {
     /** SSRF check on everything the server will connect to. Needs DNS, so it runs after Zod. */
     const assertTargetsAllowed = async (monitor: Pick<Monitor, 'url' | 'webhookUrl'>) => {
       const details: ErrorDetail[] = [];
-      for (const path of ['url', 'webhookUrl'] as const) {
+      // DNS checks only ask a resolver about the name; they never connect to it.
+      const paths = monitorTypeOf(monitor.url) === 'dns' ? ['webhookUrl'] : ['url', 'webhookUrl'];
+      for (const path of paths as ('url' | 'webhookUrl')[]) {
         const value = monitor[path];
         const reason = value && (await ctx.guard.reasonBlocked(value));
         if (reason) details.push({ path, message: reason });
@@ -59,8 +63,10 @@ export function monitorRoutes(ctx: AppContext): FastifyPluginAsync {
     app.patch('/:id', async (request) => {
       const existing = loadMonitor(request.params);
       const patch = monitorUpdateSchema.parse(request.body);
-      await assertTargetsAllowed({ ...existing, ...patch });
-      const { id } = existing;
+      // Cross-field rules apply to the result, e.g. switching to tcp:// on a POST monitor.
+      const { id, type: _type, createdAt: _c, updatedAt: _u, ...current } = existing;
+      const merged = monitorSchema.parse({ ...current, ...patch });
+      await assertTargetsAllowed(merged);
       const updated = ctx.monitors.update(id, patch);
       if (!updated) throw notFound('Monitor');
       ctx.scheduler.reschedule(id);

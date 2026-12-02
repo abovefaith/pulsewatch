@@ -73,6 +73,7 @@ export function createContext(config: Config, overrides: ContextOverrides = {}):
     bus,
     metrics,
     guard,
+    dnsServers: config.DNS_SERVERS,
     signal: shutdown.signal,
     ...(overrides.fetch && { fetch: overrides.fetch }),
   });

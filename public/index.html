@@ -65,6 +65,7 @@
       .monitor.flash { background: color-mix(in srgb, var(--up) 8%, transparent); transition: none; }
       .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
       .name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+      .tag { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
       .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
       .meta { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
       .bars { display: flex; gap: 3px; height: 30px; margin-top: 12px; }
@@ -146,7 +147,7 @@
                 : '';
               return `<article class="monitor" data-id="${m.id}">
                 <div class="row">
-                  <span class="name"><span class="dot ${m.state}"></span>${escapeHtml(m.name)}</span>
+                  <span class="name"><span class="dot ${m.state}"></span>${escapeHtml(m.name)}<span class="tag">${escapeHtml(m.type)}</span></span>
                   <span class="meta">${STATE_LABEL[m.state]} · ${uptime} (24h)${latency} · ${timeAgo(m.lastCheckedAt)}</span>
                 </div>
                 ${renderBars(m.recent)}

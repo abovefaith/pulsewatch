@@ -15,6 +15,7 @@ export interface CheckRunnerDeps {
   bus: EventBus;
   metrics: AppMetrics;
   guard: TargetGuard;
+  dnsServers?: readonly string[];
   fetch?: typeof fetch;
   signal?: AbortSignal;
   now?: () => number;
@@ -37,10 +38,13 @@ export class CheckRunner {
   }
 
   async run(monitor: Monitor): Promise<CheckRunResult> {
-    const { db, checks, bus, metrics, guard, fetch, signal, now = Date.now } = this.#deps;
+    const { db, checks, bus, metrics, guard, dnsServers, fetch, signal } = this.#deps;
+    const { now = Date.now } = this.#deps;
 
     const outcome = await runCheck(monitor, {
       guard,
+      now,
+      ...(dnsServers && { dnsServers }),
       ...(fetch && { fetch }),
       ...(signal && { signal }),
     });

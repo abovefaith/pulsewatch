@@ -1,7 +1,11 @@
 export type HttpMethod = 'GET' | 'HEAD' | 'POST';
 
+/** Derived from the target URL's scheme: https://…, tcp://host:port, tls://host, dns://host. */
+export type MonitorType = 'http' | 'tcp' | 'tls' | 'dns';
+
 export interface Monitor {
   id: string;
+  type: MonitorType;
   name: string;
   url: string;
   method: HttpMethod;
@@ -11,6 +15,8 @@ export interface Monitor {
   expectedStatus: number | null;
   /** Consecutive failed checks required before an incident is opened. */
   failureThreshold: number;
+  /** TLS monitors fail when the certificate expires in fewer than this many days. */
+  tlsMinDays: number;
   webhookUrl: string | null;
   paused: boolean;
   createdAt: number;

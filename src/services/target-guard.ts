@@ -46,24 +46,23 @@ export class TargetGuard {
   }
 
   /**
-   * Resolves a hostname and returns an address that is safe to connect to.
+   * Resolves a hostname and returns its addresses, all of them safe to connect to.
    * Every record must be public: an attacker who controls DNS could otherwise
    * publish one public and one private record and hope the client picks the second.
    * Callers that connect to the returned address directly (TCP, TLS) are also
    * immune to DNS rebinding, because no second lookup happens.
    */
-  async resolve(hostname: string): Promise<LookupAddress> {
+  async resolve(hostname: string): Promise<LookupAddress[]> {
     const host = hostname.replace(/^\[(.*)\]$/, '$1'); // URL hostnames keep IPv6 brackets
     const family = isIP(host);
     const addresses = family === 0 ? await this.#lookup(host) : [{ address: host, family }];
 
-    const first = addresses[0];
-    if (!first) throw new Error(`ENOTFOUND: ${host} has no addresses`);
+    if (addresses.length === 0) throw new Error(`ENOTFOUND: ${host} has no addresses`);
     if (!this.#allowPrivate) {
       const unsafe = addresses.find((entry) => !isPublicAddress(entry.address));
       if (unsafe) throw new BlockedTargetError(host, unsafe.address);
     }
-    return first;
+    return addresses;
   }
 
   /** Throws `BlockedTargetError` if the host is not allowed. Free when the guard is off. */

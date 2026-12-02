@@ -42,6 +42,7 @@ export function publicRoutes(ctx: AppContext, sse: SseHub): FastifyPluginAsync {
         return {
           id: monitor.id,
           name: monitor.name,
+          type: monitor.type,
           state,
           intervalSeconds: monitor.intervalSeconds,
           uptime24h: ctx.checks.stats(monitor.id, since).uptimePercent,

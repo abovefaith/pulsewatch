@@ -15,6 +15,7 @@ const monitorInput = {
   timeoutMs: 1000,
   expectedStatus: null,
   failureThreshold: 1,
+  tlsMinDays: 14,
   webhookUrl: null,
   paused: false,
 } as const;
@@ -69,7 +70,7 @@ describe('TargetGuard', () => {
   it('understands bracketed IPv6 literals from URLs', async () => {
     const guard = withRecords({});
     await assert.rejects(guard.resolve('[::1]'), BlockedTargetError);
-    assert.equal((await guard.resolve('[2606:4700:4700::1111]')).family, 6);
+    assert.equal((await guard.resolve('[2606:4700:4700::1111]'))[0]?.family, 6);
   });
 
   it('reports blocked targets, but not DNS failures, when validating', async () => {

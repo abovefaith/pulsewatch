@@ -184,6 +184,7 @@ describe('public endpoints', () => {
     const body = response.json();
     assert.equal(body.monitors[0].name, 'Secret API');
     assert.equal(body.monitors[0].state, 'pending');
+    assert.equal(body.monitors[0].type, 'http');
     assert.equal(body.overall, 'operational');
     assert.ok(!response.body.includes('secret-path'));
   });

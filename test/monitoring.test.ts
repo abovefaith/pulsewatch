@@ -16,6 +16,7 @@ describe('incident detection', () => {
       timeoutMs: 1000,
       expectedStatus: null,
       failureThreshold: 3,
+      tlsMinDays: 14,
       webhookUrl: null,
       paused: false,
     });
@@ -52,6 +53,7 @@ describe('incident detection', () => {
       timeoutMs: 1000,
       expectedStatus: null,
       failureThreshold: 2,
+      tlsMinDays: 14,
       webhookUrl: null,
       paused: false,
     });
@@ -82,6 +84,7 @@ describe('webhooks', () => {
       timeoutMs: 1000,
       expectedStatus: null,
       failureThreshold: 1,
+      tlsMinDays: 14,
       webhookUrl: `${receiver.url}/hooks`,
       paused: false,
     });
@@ -117,6 +120,7 @@ describe('webhooks', () => {
       timeoutMs: 1000,
       expectedStatus: null,
       failureThreshold: 1,
+      tlsMinDays: 14,
       webhookUrl: receiver.url,
       paused: false,
     });
@@ -153,6 +157,7 @@ describe('scheduler', () => {
         timeoutMs: 1000,
         expectedStatus: null,
         failureThreshold: 3,
+        tlsMinDays: 14,
         webhookUrl: null,
         paused,
       });
@@ -188,6 +193,7 @@ describe('live events (SSE)', () => {
       timeoutMs: 1000,
       expectedStatus: null,
       failureThreshold: 3,
+      tlsMinDays: 14,
       webhookUrl: null,
       paused: false,
     });

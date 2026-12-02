@@ -1,4 +1,14 @@
+import { Resolver } from 'node:dns/promises';
 import { z } from 'zod';
+
+const isValidDnsServerList = (servers: string[]) => {
+  try {
+    new Resolver().setServers(servers);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -12,6 +22,17 @@ const configSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
   // Off by default: monitors and webhooks may not target private or internal addresses (SSRF).
   ALLOW_PRIVATE_TARGETS: z.stringbool().default(false),
+  // DNS checks query these servers directly (e.g. "1.1.1.1,8.8.8.8"); empty uses the system's.
+  DNS_SERVERS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .refine(isValidDnsServerList, 'must be a comma-separated list of IP addresses'),
   WEBHOOK_SECRET: z
     .string()
     .optional()
